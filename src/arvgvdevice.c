@@ -50,7 +50,9 @@ enum
 	PROP_0,
 	PROP_GV_DEVICE_INTERFACE_ADDRESS,
 	PROP_GV_DEVICE_DEVICE_ADDRESS,
-	PROP_GV_DEVICE_PACKET_SIZE_ADJUSTEMENT
+	PROP_GV_DEVICE_PACKET_SIZE_ADJUSTEMENT,
+	PROP_GV_DEVICE_STREAM_PORT,
+	PROP_GV_DEVICE_STREAM_ALT_ADDRESS
 };
 
 typedef struct {
@@ -75,6 +77,7 @@ typedef struct {
 typedef struct {
 	GInetAddress *interface_address;
 	GInetAddress *device_address;
+	GInetAddress *stream_alt_address;
 
 	ArvGvDeviceIOData *io_data;
 
@@ -93,6 +96,8 @@ typedef struct {
 
 	ArvGvStreamOption stream_options;
 	ArvGvPacketSizeAdjustment packet_size_adjustment;
+    
+	guint stream_port;
 
 	gboolean first_stream_created;
 
@@ -2166,6 +2171,13 @@ arv_gv_device_set_property (GObject *self, guint prop_id, const GValue *value, G
 		case PROP_GV_DEVICE_PACKET_SIZE_ADJUSTEMENT:
 			priv->packet_size_adjustment = g_value_get_enum (value);
 			break;
+		case PROP_GV_DEVICE_STREAM_PORT:
+			priv->stream_port = g_value_get_uint (value);
+			break;
+		case PROP_GV_DEVICE_STREAM_ALT_ADDRESS:
+			g_clear_object (&priv->stream_alt_address);
+			priv->stream_alt_address = g_value_dup_object (value);
+			break;
 		default:
 			G_OBJECT_WARN_INVALID_PROPERTY_ID (self, prop_id, pspec);
 			break;
@@ -2180,6 +2192,12 @@ arv_gv_device_get_property (GObject *object, guint prop_id, GValue *value, GPara
 	switch (prop_id) {
 		case PROP_GV_DEVICE_PACKET_SIZE_ADJUSTEMENT:
 			g_value_set_enum (value, priv->packet_size_adjustment);
+			break;
+		case PROP_GV_DEVICE_STREAM_PORT:
+			g_value_set_uint(value, priv->stream_port);
+			break;
+		case PROP_GV_DEVICE_STREAM_ALT_ADDRESS:
+			g_value_set_object(value, priv->stream_alt_address);
 			break;
 		default:
 			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
@@ -2229,4 +2247,41 @@ arv_gv_device_class_init (ArvGvDeviceClass *gv_device_class)
 							    ARV_GV_PACKET_SIZE_ADJUSTMENT_DEFAULT,
 							    G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS |
 								G_PARAM_CONSTRUCT));
+	g_object_class_install_property(object_class, PROP_GV_DEVICE_STREAM_PORT,
+					g_param_spec_uint ("stream-port", "Stream port number",
+					"Optional stream port number",
+					0,
+					1000000,
+					0,
+					G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
+                   
+                   
+	g_object_class_install_property(object_class, PROP_GV_DEVICE_STREAM_ALT_ADDRESS,
+					g_param_spec_object ("stream-alt-address", "Stream alt. address",
+					"Optional alternate address for stream", 
+					G_TYPE_INET_ADDRESS,
+					G_PARAM_READWRITE | G_PARAM_CONSTRUCT));
 }
+
+
+guint arv_gv_device_get_stream_port (ArvGvDevice *gv_device) {
+    
+	ArvGvDevicePrivate *priv = arv_gv_device_get_instance_private (gv_device);
+    
+	g_return_val_if_fail (ARV_IS_GV_DEVICE (gv_device), 0);
+
+    return priv->stream_port;
+}
+
+
+GInetAddress* arv_gv_device_get_stream_alt_address (ArvGvDevice *gv_device) {
+    
+	ArvGvDevicePrivate *priv = arv_gv_device_get_instance_private (gv_device);
+    
+	g_return_val_if_fail (ARV_IS_GV_DEVICE (gv_device), 0);
+
+    return priv->stream_alt_address;
+}
+    
+
+

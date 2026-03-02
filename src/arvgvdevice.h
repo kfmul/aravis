@@ -114,6 +114,9 @@ ARV_API gboolean			arv_gv_device_set_ip_configuration_mode	(ArvGvDevice *gv_devi
 
 ARV_API gboolean		arv_gv_device_is_controller			(ArvGvDevice *gv_device);
 
+ARV_API guint arv_gv_device_get_stream_port (ArvGvDevice *gv_device);
+ARV_API GInetAddress* arv_gv_device_get_stream_alt_address(ArvGvDevice *gv_device);
+
 G_END_DECLS
 
 #endif

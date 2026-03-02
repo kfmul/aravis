@@ -74,6 +74,7 @@ ARV_API void		arv_gv_stream_get_statistics	(ArvGvStream *gv_stream,
 							 guint64 *n_resent_packets,
 							 guint64 *n_missing_packets);
 
+
 G_END_DECLS
 
 #endif
