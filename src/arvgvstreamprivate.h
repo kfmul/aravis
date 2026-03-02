@@ -36,6 +36,7 @@ G_BEGIN_DECLS
 #define ARV_GV_STREAM_PACKET_REQUEST_RATIO_DEFAULT	0.25
 
 ArvStream * 	arv_gv_stream_new		(ArvGvDevice *gv_device, ArvStreamCallback callback, void *callback_data, GDestroyNotify destroy, GError **error);
+gint16 get_interface_by_ip(const gchar *ip_address, gchar *ifname, size_t ifname_len);
 
 G_END_DECLS
 

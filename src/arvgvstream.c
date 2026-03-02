@@ -1580,7 +1580,6 @@ arv_gv_stream_constructed (GObject *object)
         GError *error = NULL;
 	GInetAddress *interface_address;
 	GInetAddress *device_address;
-	GInetAddress *any_addr;
 	guint64 timestamp_tick_frequency;
 	const guint8 *address_bytes;
 	GInetSocketAddress *local_address;
@@ -1645,7 +1644,6 @@ arv_gv_stream_constructed (GObject *object)
 
 	if (interface_address == NULL) { 
         using_multicast = FALSE;
-		arv_info_stream ("[GvStream::stream_new] stream-alt-address returns NULL, use default");
 		interface_address = g_inet_socket_address_get_address
                 	(G_INET_SOCKET_ADDRESS (arv_gv_device_get_interface_address (priv->gv_device)));
 		device_address = g_inet_socket_address_get_address
@@ -1661,8 +1659,10 @@ arv_gv_stream_constructed (GObject *object)
 
 
 	if (using_multicast) {
+        gchar interface_name[IFNAMSIZ];
+        char* address_string;
 		guint port  = arv_gv_device_get_stream_port(priv->gv_device);
-		any_addr = g_inet_address_new_any(G_SOCKET_FAMILY_IPV4);
+		GInetAddress *any_addr = g_inet_address_new_any(G_SOCKET_FAMILY_IPV4);
 		priv->thread_data->interface_socket_address = g_inet_socket_address_new (any_addr, port);
 		priv->thread_data->device_socket_address = g_inet_socket_address_new (any_addr, ARV_GVCP_PORT);
 
@@ -1671,8 +1671,17 @@ arv_gv_stream_constructed (GObject *object)
 				    SO_REUSEADDR,
 				    TRUE,
 				    NULL);
-
-		g_socket_join_multicast_group(priv->thread_data->socket, interface_address, FALSE, "eth2", NULL); 
+                
+        address_string = g_inet_address_to_string (g_inet_socket_address_get_address
+                	(G_INET_SOCKET_ADDRESS (arv_gv_device_get_interface_address (priv->gv_device))));
+        if (get_interface_by_ip(address_string, interface_name, sizeof(interface_name)) == 0) {
+            g_socket_join_multicast_group(priv->thread_data->socket, interface_address, FALSE, interface_name, NULL); 
+        }
+        else {
+            arv_info_stream ("[GvStream::stream_new] warning; interface not found in getifaddrs, use default");
+            g_socket_join_multicast_group(priv->thread_data->socket, interface_address, FALSE, NULL, NULL); 
+        }
+        g_free (address_string);
 		arv_info_stream ("[GvStream::stream_new] joined multicast group");
 	}
     else {
@@ -1938,4 +1947,37 @@ arv_gv_stream_class_init (ArvGvStreamClass *gv_stream_class)
 				   ARV_GV_STREAM_FRAME_RETENTION_US_DEFAULT,
 				   G_PARAM_CONSTRUCT | G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS)
 		);
+}
+
+gint16 get_interface_by_ip(const gchar *ip_address, gchar *ifname, size_t ifname_len)
+{
+    struct ifaddrs *ifaddr, *ifa;
+    gint16 family;
+    gchar host[NI_MAXHOST];
+
+    if (getifaddrs(&ifaddr) == -1) {
+        perror("getifaddrs");
+        return -1;
+    }
+
+    for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next) {
+        if (ifa->ifa_addr == NULL)
+            continue;
+
+        family = ifa->ifa_addr->sa_family;
+
+        if (family == AF_INET) {  // IPv4
+            struct sockaddr_in *sa = (struct sockaddr_in *)ifa->ifa_addr;
+            inet_ntop(AF_INET, &sa->sin_addr, host, sizeof(host));
+
+            if (strcmp(host, ip_address) == 0) {
+                strncpy(ifname, ifa->ifa_name, ifname_len);
+                freeifaddrs(ifaddr);
+                return 0;
+            }
+        }
+    }
+
+    freeifaddrs(ifaddr);
+    return -1;  // Not found
 }
