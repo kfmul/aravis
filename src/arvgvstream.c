@@ -1580,13 +1580,12 @@ arv_gv_stream_constructed (GObject *object)
         GError *error = NULL;
 	GInetAddress *interface_address;
 	GInetAddress *device_address;
-	GInetAddress *mcast_addr;
 	GInetAddress *any_addr;
 	guint64 timestamp_tick_frequency;
 	const guint8 *address_bytes;
 	GInetSocketAddress *local_address;
 	guint packet_size;
-	guint port;
+	gboolean using_multicast;
 
 	G_OBJECT_CLASS (arv_gv_stream_parent_class)->constructed (object);
 
@@ -1645,52 +1644,53 @@ arv_gv_stream_constructed (GObject *object)
 	device_address = arv_gv_device_get_stream_alt_address (priv->gv_device);
 
 	if (interface_address == NULL) { 
+        using_multicast = FALSE;
 		arv_info_stream ("[GvStream::stream_new] stream-alt-address returns NULL, use default");
 		interface_address = g_inet_socket_address_get_address
                 	(G_INET_SOCKET_ADDRESS (arv_gv_device_get_interface_address (priv->gv_device)));
 		device_address = g_inet_socket_address_get_address
                 	(G_INET_SOCKET_ADDRESS (arv_gv_device_get_device_address (priv->gv_device)));
 	}
+	else {
+		using_multicast = TRUE;
+	}
 
 	priv->thread_data->socket = g_socket_new (G_SOCKET_FAMILY_IPV4, G_SOCKET_TYPE_DATAGRAM, G_SOCKET_PROTOCOL_UDP, NULL);
 	priv->thread_data->device_address = g_object_ref (device_address);
 	priv->thread_data->interface_address = g_object_ref (interface_address);
 
-	port  = arv_gv_device_get_stream_port(priv->gv_device);
-	arv_info_stream ("[GvStream::stream_new] device prop stream-port = %u", port);
 
-	any_addr = g_inet_address_new_any(G_SOCKET_FAMILY_IPV4);
-	arv_info_stream ("[GvStream::stream_new] created any_addr");
-	priv->thread_data->interface_socket_address = g_inet_socket_address_new (any_addr, port);
-	arv_info_stream ("[GvStream::stream_new] created interface_socket_address");
-	priv->thread_data->device_socket_address = g_inet_socket_address_new (any_addr, ARV_GVCP_PORT);
+	if (using_multicast) {
+		guint port  = arv_gv_device_get_stream_port(priv->gv_device);
+		any_addr = g_inet_address_new_any(G_SOCKET_FAMILY_IPV4);
+		priv->thread_data->interface_socket_address = g_inet_socket_address_new (any_addr, port);
+		priv->thread_data->device_socket_address = g_inet_socket_address_new (any_addr, ARV_GVCP_PORT);
 
-	mcast_addr = g_inet_address_new_from_string("239.192.1.2");
-	if (mcast_addr == NULL) {
-		arv_info_stream ("[GvStream::stream_new] ERROR mcast_addr == NULL");
-	} 
-	else {
 		g_socket_set_option(priv->thread_data->socket,
 					    SOL_SOCKET,
 				    SO_REUSEADDR,
 				    TRUE,
 				    NULL);
 
-		g_socket_set_blocking (priv->thread_data->socket, FALSE);
-		g_socket_bind (priv->thread_data->socket, priv->thread_data->interface_socket_address, FALSE, NULL);
-
-		local_address = G_INET_SOCKET_ADDRESS (g_socket_get_local_address (priv->thread_data->socket, NULL));
-		priv->thread_data->stream_port = g_inet_socket_address_get_port (local_address);
-		g_object_unref (local_address);
-
-		g_socket_join_multicast_group(priv->thread_data->socket, mcast_addr, FALSE, "eth2", NULL); 
-		g_object_unref(mcast_addr);
+		g_socket_join_multicast_group(priv->thread_data->socket, interface_address, FALSE, "eth2", NULL); 
 		arv_info_stream ("[GvStream::stream_new] joined multicast group");
 	}
+    else {
+        priv->thread_data->interface_socket_address = g_inet_socket_address_new (interface_address, 0);
+        priv->thread_data->device_socket_address = g_inet_socket_address_new (device_address, ARV_GVCP_PORT);
+    }
+        
 
-	guint32 addbytes = g_htonl(0xEF000001);
+	g_socket_set_blocking (priv->thread_data->socket, FALSE);
+	g_socket_bind (priv->thread_data->socket, priv->thread_data->interface_socket_address, FALSE, NULL);
+
+	local_address = G_INET_SOCKET_ADDRESS (g_socket_get_local_address (priv->thread_data->socket, NULL));
+	priv->thread_data->stream_port = g_inet_socket_address_get_port (local_address);
+	g_object_unref (local_address);
+
+	address_bytes = g_inet_address_to_bytes (interface_address);
 	arv_device_set_integer_feature_value (ARV_DEVICE (priv->gv_device),
-                                              "ArvGevSCDA", addbytes, NULL);
+                                              "ArvGevSCDA", g_htonl (*((guint32 *) address_bytes)), NULL);
 	arv_info_stream ("[GvStream::stream_new] interface-address = %s", g_inet_address_to_string(interface_address));
 	arv_info_stream ("[GvStream::stream_new] device-address = %s", g_inet_address_to_string(device_address));
 	arv_device_set_integer_feature_value (ARV_DEVICE (priv->gv_device),
