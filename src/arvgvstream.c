@@ -1643,7 +1643,7 @@ arv_gv_stream_constructed (GObject *object)
 	device_address = arv_gv_device_get_stream_alt_address (priv->gv_device);
 
 	if (interface_address == NULL) { 
-        using_multicast = FALSE;
+		using_multicast = FALSE;
 		interface_address = g_inet_socket_address_get_address
                 	(G_INET_SOCKET_ADDRESS (arv_gv_device_get_interface_address (priv->gv_device)));
 		device_address = g_inet_socket_address_get_address
@@ -1659,29 +1659,29 @@ arv_gv_stream_constructed (GObject *object)
 
 
 	if (using_multicast) {
-        gchar interface_name[IFNAMSIZ];
-        char* address_string;
+		gchar interface_name[IFNAMSIZ];
+		char* address_string;
 		guint port  = arv_gv_device_get_stream_port(priv->gv_device);
 		GInetAddress *any_addr = g_inet_address_new_any(G_SOCKET_FAMILY_IPV4);
 		priv->thread_data->interface_socket_address = g_inet_socket_address_new (any_addr, port);
 		priv->thread_data->device_socket_address = g_inet_socket_address_new (any_addr, ARV_GVCP_PORT);
 
 		g_socket_set_option(priv->thread_data->socket,
-					    SOL_SOCKET,
+				    SOL_SOCKET,
 				    SO_REUSEADDR,
 				    TRUE,
 				    NULL);
                 
-        address_string = g_inet_address_to_string (g_inet_socket_address_get_address
-                	(G_INET_SOCKET_ADDRESS (arv_gv_device_get_interface_address (priv->gv_device))));
-        if (get_interface_by_ip(address_string, interface_name, sizeof(interface_name)) == 0) {
-            g_socket_join_multicast_group(priv->thread_data->socket, interface_address, FALSE, interface_name, NULL); 
-        }
-        else {
-            arv_info_stream ("[GvStream::stream_new] warning; interface not found in getifaddrs, use default");
-            g_socket_join_multicast_group(priv->thread_data->socket, interface_address, FALSE, NULL, NULL); 
-        }
-        g_free (address_string);
+		address_string = g_inet_address_to_string (g_inet_socket_address_get_address
+		        	(G_INET_SOCKET_ADDRESS (arv_gv_device_get_interface_address (priv->gv_device))));
+		if (get_interface_by_ip(address_string, interface_name, sizeof(interface_name)) == 0) {
+			g_socket_join_multicast_group(priv->thread_data->socket, interface_address, FALSE, interface_name, NULL); 
+		}
+		else {
+			arv_info_stream ("[GvStream::stream_new] warning; interface not found in getifaddrs, use default");
+			g_socket_join_multicast_group(priv->thread_data->socket, interface_address, FALSE, NULL, NULL); 
+		}
+		g_free (address_string);
 		arv_info_stream ("[GvStream::stream_new] joined multicast group");
 	}
     else {
